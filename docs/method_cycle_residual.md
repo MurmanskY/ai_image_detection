@@ -106,3 +106,57 @@ ARF 七家族上平均下降 −0.00197，TPR@5% 也下降，GO=false。因此�
 ImageNet-V2 采用 150/150 互斥 calibration/test 后，max residual 的外部 FPR
 均值从 9.60% 降至 5.29%，AUROC 保持 0.8848 不变；原始 R 为 6.04%/0.7913。
 这支持外部再校准，但不支持零样本阈值保证，小校准集下个别划分 FPR 仍达 10%。
+
+## P0/P1 条件机制更新
+
+统一 9 seeds、七家族、Max 聚合和逐图划分的 P0 结果如下。Raw R 使用自身真实
+selection 的 MAD；各条件内的 R/R̂/residual 则共享该条件的残差尺度，因此这里的
+Raw R 与早期“统一使用 LQc 残差尺度”的分解数值属于不同归一化协议。
+
+| 条件分数 | Macro AUROC | 结论 |
+|---|---:|---|
+| Raw R | 0.86271 | 无条件重建基线 |
+| R−E[R|L] | 0.86422 | 仅 L 条件化增益很小 |
+| R−E[R|Q] | 0.87513 | Q 是主要条件变量 |
+| R−E[R|L,Q] | 0.87680 | 接近完整模型 |
+| R−E[R|L,Q,c] | **0.87684** | 当前主协议 |
+| LQ 打乱、c 保留 | 0.85837 | 条件关系被破坏后退化 |
+
+LQc 相对 Raw R 的配对增益为 **+0.01413**，9/9 seeds 的逐图 bootstrap CI 为正；
+相对 shuffle 为 +0.01850，同样 9/9 seeds 为正。相对 L-only 为 +0.01265。
+但 LQc 相对 LQ 仅 +0.000042，0/9 seeds 的 CI 严格为正；相对 Q-only 仅约
++0.00171，只有 2/9 seeds 的 CI 为正。因此不能声称 scale metadata 或完整联合
+条件化是必要的，论文核心应收缩为 **Q-dominant LQ conditional residual**。
+
+P1 预注册比较没有支持复杂条件尺度：
+
+| 均值/尺度模型 | Macro AUROC | 相对 M1 |
+|---|---:|---:|
+| Ridge + global MAD（M1） | **0.87684** | — |
+| Ridge + conditional MAD（M2） | 0.87684 | +0.000003 |
+| Ridge + conditional variance（M3） | 0.83752 | −0.03932 |
+| Ridge + conditional quantile（M4） | 0.86063 | −0.01621 |
+| Nonlinear mean + conditional variance（M5） | 0.85455 | −0.02229 |
+
+M3 的部分 seed 明显失稳，预测尺度相对全局 MAD 的范围达到 0.05–5.40；M2 的
+尺度比仅为 0.91–1.11，且没有检测增益。M3 在 Original/JPEG95/85/75/50 上也都
+低于 M1，外部 ImageNet-V2 AUROC 低约 0.0167。DARG→DARG 的低 FPR 弱点没有被
+任何复杂版本稳定修复。因此停止条件方差、分位数和非线性均值扩展，保留 M1。
+
+## P2/P3 与最终研究边界
+
+统一 9-seed Full/Raw 配对中，Raw macro AUROC=0.87684，Full=0.84070，
+Raw−Full=+0.03614，9/9 seeds 逐图 CI 为正。Raw 在五个家族更好，但 Infinity
+和 Switti 上 Full 更好，且 Raw 的 TPR@0.1%FPR 更低。这是示例集宏平均优势，
+不是逐家族或极低 FPR 的一致优势。
+
+独立 `provenance_eval` P3 仅验证 Q-only：严格排除目标家族时，Raw R/Residual-Q
+分别为 0.61677/0.59344，Residual−Raw R=−0.02334，3/3 seeds CI 为负；
+完整 bank 时为 0.72855/0.85134，但增益主要由 RAR 的目标参考模型贡献，
+LlamaGen 和 VAR 并未获益。500/500 外部 calibration/test 能使 FPR 接近名义值，
+却不能修复排序信号不足。
+
+因此，Q-only 不能宣称未知家族通用性，完整 LQc 也仍需新的独立外部验证。当前最
+可信的研究定位是条件残差的参考覆盖依赖、校准和失效机制，而不是已经成熟的通用
+检测算法。完整数字和逐家族配对区间见
+`reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。

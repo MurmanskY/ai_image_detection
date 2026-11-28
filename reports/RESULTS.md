@@ -1757,3 +1757,84 @@ AUROC 在重校准前后完全一致。结论仅限于：**给定独立同来源
 
 新增审计：Full+residual 220 个 AUROC/阈值和 880 个 TPR；外部校准 90 个
 条目、180 个 FPR 和 720 个 AUROC，均独立复算通过。
+
+
+## 39. Raw Cycle Residual 条件机制、均值—方差与严格 Full 配对
+
+完整方法、统计假设、负面结果和复现入口见
+`reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。本轮统一固定 Max 聚合，
+不根据测试结果切换聚合；所有 ARF 数字仍是 1000 real/250 fake 示例协议。
+
+### 39.1 P0：残差有效，但完整 LQc 联合条件化并非必要
+
+实现：`analysis/cycle_residual_stats.py`、`dart_cycle_condition_p0.py`。统一
+9 seeds 和全部真实/fake 划分，shuffle 在每个尺度内联合打乱 reference 的 L,Q。
+
+| 分数 | Macro AUROC | TPR@1%/5%FPR |
+|---|---:|---:|
+| Raw R | 0.86271 | 0.089 / 0.371 |
+| R−E[R|L] | 0.86422 | 0.130 / 0.379 |
+| R−E[R|Q] | 0.87513 | 0.169 / 0.414 |
+| R−E[R|L,Q] | 0.87680 | 0.179 / 0.417 |
+| R−E[R|L,Q,c] | **0.87684** | **0.180 / 0.417** |
+| Shuffled LQ | 0.85837 | 0.099 / 0.352 |
+
+LQc−Raw R=+0.01413，9/9 seeds 逐图 CI 为正；LQc−shuffle=+0.01850，
+同样 9/9 为正。LQc−LQ 仅 +0.000042，0/9 seeds CI 为正；LQc−Q-only 仅
++0.00171，2/9 seeds CI 为正。因此主要依据是 **Q-dominant LQ residual**，
+不能声称 scale metadata 或完整联合条件化必要。1134 个分数/阈值和 4536 个
+低 FPR 点全部独立复算通过。
+
+### 39.2 P1：复杂条件尺度全部不保留
+
+| 条件模型 | Macro AUROC | 相对 M1 |
+|---|---:|---:|
+| Ridge + global MAD（M1） | **0.87684** | — |
+| Ridge + conditional MAD | 0.87684 | +0.000003 |
+| Ridge + conditional variance | 0.83752 | −0.03932 |
+| Ridge + conditional quantile | 0.86063 | −0.01621 |
+| Nonlinear mean + conditional variance | 0.85455 | −0.02229 |
+
+预注册 M3 GO=false，其他版本也没有稳定增益。M3 在 Original 到 JPEG50 全部
+低于 M1，外部 ImageNet-V2 AUROC 低 0.01666；DARG→DARG 的极低 FPR 弱点
+仍未修复。主实验 315、codec 300、跨来源 435 个分数均审计通过，停止复杂尺度扩展。
+
+### 39.3 P2：Full 与 Raw 的统一 9-seed 严格配对
+
+实现：`analysis/dart_cycle_full_paired_p2.py`。Full 需要 DARG fake 监督，Raw
+条件分数不需要 fake labels；训练信息不同，但 seed、数据划分、bank、测试和聚合相同。
+
+| 方法 | Macro AUROC | TPR@0.1%/1%/5%FPR | 阈值 TPR |
+|---|---:|---:|---:|
+| Full DART | 0.84070 ± 0.01195 | **0.077** / 0.146 / 0.342 | 0.291 |
+| Raw Residual | **0.87684 ± 0.00479** | 0.020 / **0.180 / 0.417** | **0.385** |
+
+Raw−Full=+0.03614，seed 配对差值 CI `[0.02575,0.04653]`，9/9 seeds 逐图
+CI 为正。Raw 在 Janus/LlamaGen/Open-MAGVIT2/RAR/VAR 上更好，但 Infinity 低
+0.04107、Switti 低 0.00612，且极端 0.1% FPR 更弱。126 个方法条目和 25200 个
+配对测试分数全部独立复算一致。
+
+
+## 40. P3 独立 real/fake：Q-only 增益依赖参考模型覆盖
+
+实现：`analysis/dart_cycle_external_p3.py` 与对应 audit/significance。使用本地
+`provenance_eval` 的独立 ImageNet real 和 LlamaGen/RAR/VAR fake；1000 real
+互斥拆为 500 calibration/500 test，每目标 300 fake。该阶段仅验证不需要类别或
+文本条件的 **Q-only** 残差，不能直接当作完整 LQc 的外部结果。
+
+| 参考 bank / 分数 | Macro AUROC | TPR@1%/5%FPR |
+|---|---:|---:|
+| 排除目标家族，Raw R | **0.61677** | **0.0348 / 0.1319** |
+| 排除目标家族，Residual-Q | 0.59344 | 0.0285 / 0.1093 |
+| 完整 bank，Raw R | 0.72855 | 0.0430 / 0.2304 |
+| 完整 bank，Residual-Q | **0.85134** | **0.0759 / 0.3193** |
+
+排除目标家族时，Residual−Raw R=−0.02334，3/3 seeds 逐图 CI 均为负，三个
+目标家族分别也都为负。完整 bank 时增益 +0.12279，但主要由 RAR 从 0.51610
+提升至 0.92126 驱动；LlamaGen 和 VAR 没有获益。外部校准的 FPR 点估计接近
+名义 5%，但不能修复未知家族排序信号不足。
+
+结论：Q-only 不能宣称未知家族通用泛化，参考模型覆盖是关键失效因素。现阶段更
+可信的论文定位是条件残差的系统性评测与失效机制，而非成熟通用检测算法。36 个
+外部分数及全部校准划分审计通过；完整分析见
+`reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。

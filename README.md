@@ -164,3 +164,14 @@ python scripts/archive_run.py --run_id <run_id> --config <cfg> \
   （entropy/gini/transition/q-error）无法跨生成器稳定区分 real/fake
   （AUC 0.37–0.63 且方向跨生成器翻转），说明 bag-of-tokens 统计受
   tokenizer affinity 影响，不能单独作为通用 AR 指纹。
+- **DART / Generation-Cycle Residual**：Full DART 保留为监督式 L/Q/R 融合基线；
+  Raw Cycle Residual 研究真实参考条件关系 `R−E[R|L,Q,c]`。统一 9-seed 七家族
+  示例配对中，Raw Residual macro AUROC 为 **0.87684 ± 0.00479**，Full DART 为
+  0.84070 ± 0.01195，平均配对增益 +0.03614，9/9 seeds 的逐图 CI 为正。
+  Q 是主要条件变量；scale metadata、条件方差和非线性扩展均无稳定增益。
+  该结果仍是固定示例协议，Infinity/Switti、极低 FPR、DARG 和 JPEG 下存在失效边界。
+- 独立 P3 的 Q-only 验证未通过未知家族泛化：排除目标家族时 Raw R/Residual-Q
+  macro AUROC 为 0.61677/0.59344，3/3 seeds 配对 CI 为负；完整 bank 的正增益
+  主要由 RAR 目标参考模型驱动。当前优先研究参考覆盖与失效机制，不宣称通用检测。
+- 方法定义见 `docs/method_cycle_residual.md`；P0–P3 实验设计、完整负面结果、
+  审计入口和 ICML 风险见 `reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。
