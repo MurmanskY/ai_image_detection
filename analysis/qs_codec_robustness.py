@@ -119,10 +119,11 @@ def fit_original_residualizers(real_packed, ref_idx, select_idx):
     return output
 
 
-def transform_provenance(residualizers, packed, center, scale):
+def transform_provenance(residualizers, packed, center, scale, bank=None):
     arrays = {}
+    bank = protocol.UNKNOWN_BANK if bank is None else tuple(bank)
     for name, model_images in packed.items():
-        for model in protocol.UNKNOWN_BANK:
+        for model in bank:
             values = np.stack([acdd.model_values(residualizers[model], image)
                                for image in model_images[model]])
             arrays[f"{model}::{name}"] = (values - center[model]) / scale[model]

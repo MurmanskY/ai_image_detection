@@ -91,3 +91,19 @@ def test_attention_adapter_zero_initialization_and_mask():
     output = adapter(provenance, mask)
     assert output.shape == (3, 1)
     assert torch.allclose(output, torch.zeros_like(output))
+
+
+
+def test_fit_residualizers_supports_explicit_bank_subset(monkeypatch):
+    class DummyResidualizer:
+        def __init__(self, condition):
+            self.condition = condition
+
+        def fit(self, reference, selection):
+            return self
+
+    monkeypatch.setattr(acdd, "ConditionalResidualizer", DummyResidualizer)
+    real_packed = {"a": [np.zeros(19)], "b": [np.ones(19)]}
+    output = acdd.fit_residualizers(real_packed, [0], [0], bank=("a",))
+    assert set(output) == {"a"}
+    assert set(output["a"]) == {"q", "lq"}

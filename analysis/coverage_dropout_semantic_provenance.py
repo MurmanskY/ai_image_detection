@@ -34,9 +34,9 @@ def score_path(method, seed):
     return os.path.join(OUT, f"scores_{method}_seed{seed}.npz")
 
 
-def fit_residualizers(real_packed, ref_idx, select_idx):
+def fit_residualizers(real_packed, ref_idx, select_idx, bank=None):
     output = {}
-    for model in BANK:
+    for model in BANK if bank is None else tuple(bank):
         reference = [real_packed[model][i] for i in ref_idx]
         selection = [real_packed[model][i] for i in select_idx]
         output[model] = {

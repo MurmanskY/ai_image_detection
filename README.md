@@ -209,5 +209,11 @@ python scripts/archive_run.py --run_id <run_id> --config <cfg> \
   0.74538/0.72132/0.75448/0.72236/0.68927，均高于对应语义主干；JPEG50 仍明显退化。
   原图校准到压缩测试不满足可交换假设，不宣称有限样本界覆盖该偏移。90 个结果及
   real/fake 路径身份均审计通过。
+- 新增全阈值 FPR 风险包络：七家族 QS/普通融合平均包络宽度为 0.3583/0.5947，
+  105 个包络观测全部覆盖。QS 相对语义的 TPR@1%/5%FPR 配对 CI 分别 4/5、5/5 正向，
+  但 QS−普通融合 AUROC 为 −0.02777，论文定位是风险控制而非 AUROC SOTA。
+- 主协议穷举 7 个参考 bank 均 5/5 CI 优于语义；单 VAR-d20 与完整 bank AUROC 为
+  0.85047/0.85015，估算 AR 成本约降低 4.78 倍。ImageNetV2 外部复证中完整/轻量 QS
+  的 V2 内校准 AUROC 为 0.82434/0.82419，均 5/5 CI 优于语义，支持轻量 bank 基本无损。
 - 方法定义见 `docs/method_cycle_residual.md`；P0–P3 实验设计、完整负面结果、
   审计入口和 ICML 风险见 `reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。
