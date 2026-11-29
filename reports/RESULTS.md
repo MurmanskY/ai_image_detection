@@ -1863,3 +1863,197 @@ LpQ−Q=+0.00651，5/5 为正，说明 L 只能局部补偿；LpQc−LpQ=−0.00
 缺少独立增量依据，UnivFD 融合也无法直接归因残差贡献。150 个分数和全部校准划分
 审计通过，Raw/Q 对原 P3 复制误差为 0。完整融合可行性与后续条件见
 `reports/RAW_CYCLE_RESIDUAL_EXTERNAL_CONDITIONS_AND_FUSION.md`。
+
+
+## 42. 原始条件独立验证、系统覆盖与统一 baseline
+
+实现：`analysis/cycle_arf_val_*.py`、`analysis/cycle_rar_bank_coverage*.py`。
+ARF 官方 validation 使用真实 ImageNet 类别条件（ResNet 独立核验 top-1=81.35%），
+300 reference/200 selection/3000 calibration/2500 test 完全互斥，fake=1000。
+
+### 42.1 原始 LQ/LQc 严格未知家族失败
+
+| 排除 LlamaGen bank | AUROC | TPR@0.1%/1%/5%FPR |
+|---|---:|---:|
+| Raw R | **0.74848 ± 0.00348** | **0.0088 / 0.0858 / 0.2728** |
+| Residual-Q | 0.71617 | 0.0066 / 0.0678 / 0.2316 |
+| Residual-L | 0.74039 | 0.0090 / 0.0740 / 0.2376 |
+| Residual-LQ | 0.71379 | 0.0084 / 0.0724 / 0.2344 |
+| Residual-LQc | 0.71204 | 0.0084 / 0.0720 / 0.2340 |
+| PRADA | 0.46007 | 0.0000 / 0.0010 / 0.0178 |
+
+LQ/LQc−Raw R 为 −0.03468/−0.03644，预注册 GO=false；完整 bank 的 LQ/LQc
+仍只有 0.72594/0.72450。3000 张 calibration 的 FPR 接近 5%，但不能修复排序。
+60 个主分数及 30 个严格排除条目审计通过。
+
+### 42.2 覆盖不是 bank size 的单调函数
+
+全部 31 个非空 bank、5 seeds、1395 个配置独立复算通过。Residual-Q 加入 `rar_l`
+的 base-size1/2 配对增益为 +0.4745/+0.4749；其他模型对 RAR 的典型增益为
+−0.0199 至 +0.0073。VAR 只有同家族参考明显获益，LlamaGen 同家族增益较小。
+同 tokenizer 的不同版本不能视为独立信息，应以条件关系覆盖而非 bank size 解释。
+
+### 42.3 同图 baseline 与最终定位
+
+| 方法 | AUROC | 信息设置 |
+|---|---:|---|
+| Data Provenance Combined | **0.99935 ± 0.00009** | 目标 LlamaGen 原始 encoder |
+| D³QE | 0.90206 ± 0.00429 | 官方 known-family 监督 |
+| UnivFD 严格留出 | **0.83275 ± 0.00330** | 外部互斥 real + DARG 非 LlamaGen fake |
+| Raw R | 0.74848 | 真实 reference/selection |
+| Residual-LQ | 0.71379 | 严格排除 LlamaGen bank |
+
+Data Provenance Combined 的 TPR@0.1%/1%/5%FPR 为 0.8544/0.9930/0.9990；
+UnivFD 为 0.042/0.187/0.415。目标模型可用时已有专用方法显著更强，严格未知家族
+下 residual 也未超过监督语义表示。35 个 baseline 分数全部审计通过。
+
+最终不支持以 Raw Cycle Residual 作为通用新检测算法投稿；应研究条件偏移、参考
+失配与 tokenizer 覆盖的失效机制。完整理论与协议见
+`reports/RAW_CYCLE_RESIDUAL_MECHANISM_VALIDATION.md`。
+
+
+## 43. ACDD：语义锚定的覆盖丢弃检测器
+
+实现：`analysis/coverage_dropout_semantic_provenance.py`。针对 residual 外部失配和
+普通融合过拟合，冻结 UnivFD 语义主干，只学习零初始化的 R/Q/Residual 修正项；
+训练时以 p=0.5 随机屏蔽参考模型，验证集无收益则回退语义主干。严格排除
+LlamaGen 的 fake 训练和参考 bank，使用相同 CLIP 特征、真实划分和外部测试。
+
+| 方法 | AUROC | TPR@0.1%/1%/5%FPR |
+|---|---:|---:|
+| Raw R | 0.74848 ± 0.00348 | 0.0088 / 0.0858 / 0.2728 |
+| Residual-LQ | 0.71379 ± 0.00512 | 0.0084 / 0.0724 / 0.2344 |
+| UnivFD 语义主干 | 0.83094 ± 0.00883 | 0.0398 / 0.1974 / 0.4162 |
+| 普通融合 | 0.82037 ± 0.02339 | 0.0378 / 0.2052 / 0.4532 |
+| **ACDD** | **0.85807 ± 0.01093** | **0.0546 / 0.2430 / 0.4934** |
+
+ACDD−语义为 +0.02713，5/5 seeds 逐图 CI 为正，预注册 GO=true；ACDD−普通融合为
++0.03770。普通融合在源 validation 上更好但外部更差，覆盖丢弃降低过拟合和 seed
+方差。15 个分数及全部回退约束独立审计通过。方法定义见
+`reports/ACDD_METHOD_AND_VALIDATION.md`。该结果仍需三家族复证，不宣称 universal。
+
+
+## 44. ACDD 三家族复测与 Calibrated-Gate 最终决策
+
+三家族 Q/R 协议分别排除目标 fake 训练家族与参考 bank。原 ACDD 宏平均仅
+0.87471，低于语义 0.90147：LlamaGen 增益被 RAR 的严重退化抵消，GO=false。
+validation-AUROC 风险约束与原 ACDD 完全一致，未提供额外保护。
+
+最终 Calibrated-Gate 规则固定为：真实 selection 上修正项中位绝对偏移若超过语义
+logit 标准差的 0.5 倍，则关闭修正项，不使用 fake 或 test 调参。
+
+| 方法 | 主协议 AUROC | 三家族 Macro AUROC |
+|---|---:|---:|
+| UnivFD 语义主干 | 0.83094 ± 0.00883 | 0.90147 ± 0.00305 |
+| 原 ACDD | **0.85807 ± 0.01093** | 0.87471 ± 0.00966 |
+| **Calibrated-Gate ACDD** | 0.84078 ± 0.01699 | **0.90759 ± 0.00509** |
+
+门槛版在 LlamaGen/RAR/VAR 上分别为 0.82332/0.97065/0.92881；RAR 全部回退
+语义主干，避免约 0.13 的崩溃。相对语义的主协议/三家族增益为 +0.00984/+0.00612，
+但均只有 2/5 seeds 正向 CI，严格 GO=false。主协议 25 个、三家族 105 个分数全部
+独立复算通过。
+
+最终选择：Calibrated-Gate ACDD 是当前整体表现与失效控制最均衡的候选，但稳定
+增益尚未达到预注册标准。后续应在更多独立家族上验证，不再叠加融合模块。
+
+
+## 45. QS-ACDD：分位数收缩的理论保证与实验验证
+
+QS-ACDD 将二进制校准门槛改为分位数收缩：对独立 calibration 的 95% 修正分位数
+`q`，令 `κ=min(1,0.5σ_S/q)`，输出 `S+κΔ`。DKW 给出高概率修正尾部界
+`α+sqrt(log(2/β)/(2n))`：主协议 n=3000 为 0.074795，三家族 n=500 为 0.110736。
+该定理约束真实分布上的大修正比例，不保证 AUROC 或 FPR 必然改善。
+
+| 方法 | 主协议 AUROC | 三家族 Macro AUROC |
+|---|---:|---:|
+| UnivFD 语义主干 | 0.83094 ± 0.00883 | 0.90147 ± 0.00305 |
+| 原 ACDD | **0.85807 ± 0.01093** | 0.87471 ± 0.00966 |
+| **QS-ACDD** | **0.85011 ± 0.00936** | **0.91134 ± 0.00321** |
+
+QS-ACDD 相对语义分别提高 +0.01917/+0.00986，均 **5/5 seeds 配对 CI 为正，
+GO=true**。LlamaGen/RAR/VAR 为 0.83342/0.97055/0.93004，RAR 基本持平而非崩溃。
+实测修正尾部主协议 0.04160–0.05040、三家族 0.02400–0.07000，均满足理论界。
+主协议 30 个、三家族 120 个分数和全部界检查通过。
+
+QS-ACDD 首次同时形成有限样本理论、未知家族实证和稳定增益，详见
+`reports/QS_ACDD_THEORY_AND_VALIDATION.md`。仍需更多独立家族、低 FPR 和敏感性验证，
+不宣称已达到 ICML 录用标准。
+
+
+## 46. 未知家族 D³QE、Data Provenance 与 QS 改进验证
+
+统一使用与 QS 相同的非目标 fake 训练、参考 bank 排除、真实划分和指标。
+
+| 方法 | Macro AUROC | 设置 |
+|---|---:|---|
+| QS-ACDD | **0.91070** | strict unknown + quantile shrinkage |
+| UnivFD 语义主干 | 0.90147 | 非目标 fake 监督 |
+| D³QE 严格未知 | 0.63625 | 非目标 fake、从头训练检测头 |
+| Data Provenance Combined | 0.57457 | 非目标参考模型 |
+| Data Provenance Combined | 0.80059 | 目标参考可用 |
+| Data Provenance Combined | **0.99976** | 仅目标 LlamaGen，其他家族明显较弱 |
+
+D³QE 严格未知的 LlamaGen/RAR/VAR 分别为 0.64002/0.65560/0.61313，且
+TPR@0.1%/1%/5%FPR 全为 0；官方 known-family 为 0.90206，不能混同。Data
+Provenance target-available 的 LlamaGen 接近 1.0，但 RAR/VAR 仅 0.77397/0.62804，
+未知 Combined 仅 0.57457。15 个 D³QE 和 150 个 Data Provenance 分数审计通过。
+
+QS 改进：EncLoss、尺度分布统计和受约束注意力相对基线均小于 0.0003 的变化，
+全部 GO=false，75 个分数及尾部界审计通过。当前不再叠加特征，详见
+`reports/UNKNOWN_FAMILY_BASELINES_AND_QS.md`。
+
+
+## 47. QS 参数敏感性与 ARF 七家族严格留出
+
+敏感性只作描述，不根据 test 换参。默认 α=.05/τ=.5/dropout=.5 的 AUROC=0.85015；
+α=.10、τ=1.0、dropout=.25 分别为 0.85238、0.86001、0.85135。55 个分数及尾部界
+审计通过。
+
+ARF 七家族严格留出（5 seeds）中，语义/普通融合/覆盖丢弃/QS 的 Macro AUROC 分别为
+0.76347/0.81938/0.81096/0.79161。QS−语义=+0.02814，5/5 CI 为正，但普通融合更高，
+说明 T2I 七家族更难，不能宣称 QS 总是最优。140 个分数审计通过。
+
+## 48. 扩大真实 calibration：增益与低 FPR 复证
+
+真实 reference/selection 和 adapter 保持不变，真实 calibration/test 扩为独立
+5000/5000，fake test=1000：
+
+| 方法 | AUROC | TPR@0.1%/1%/5%FPR |
+|---|---:|---:|
+| 语义主干 | 0.83017 ± 0.00908 | 0.0548 / 0.1862 / 0.4154 |
+| QS-ACDD | **0.84974 ± 0.00861** | **0.0656 / 0.2238 / 0.4718** |
+
+QS−语义=+0.01957，5/5 seeds 点估计均提高；QS 外部阈值 FPR=4.56%–4.96%，最差单侧
+95% 上界=5.49%。n=5000 的修正尾部界为 0.069206，实测 0.04600–0.05620。10 个分数、
+10000 张 provenance 尺寸、互斥划分和尾部界全部审计通过，AUROC 复算误差为 0。
+
+## 49. D³QE 大预算与 QS 计算成本
+
+D³QE 在 LlamaGen 严格未知目标上改为每非目标生成器 2000 fake、12 epochs、3 seeds，
+AUROC=0.66776 ± 0.00715，小预算约为 0.64002；TPR@0.1%/1%/5%FPR 仍全为 0。
+该结果不是三家族 Macro，训练预算也与 QS 不同。3 个大预算分数和 150 个 Data
+Provenance 分数复算误差为 0。
+
+QS 语义头/修正器仅 769/161 参数，CPU 8 线程处理 10000 个已提取特征约 0.40/1.73 ms；
+这不包含 CLIP、AR 参考模型和数据加载。VAR-d20/d30/RAR-L 的并发稳态提取中位成本约
+0.106/0.205/0.198 秒/图，三模型 bank 合计约 0.509 秒/图，主要成本在参考特征而非收缩头。
+详见 `reports/QS_ACDD_THEORY_AND_VALIDATION.md`。
+
+
+## 50. QS 跨 JPEG codec 与同图对照
+
+相同 1000 real/300 fake、500/500 calibration/test、5 seeds；同时保留未压缩同图对照。
+real/fake 文件路径、来源和特征身份均经审计，排除了同名覆盖造成的无效初跑。
+
+| 测试图像 | 语义 AUROC | QS codec 校准 AUROC | 差值 | QS TPR@1%/5%FPR |
+|---|---:|---:|---:|---:|
+| 未压缩（原图校准） | 0.73185 | 0.74538 | +0.01353 | 0.1027 / 0.2453 |
+| JPEG95 | 0.70598 | 0.72132 | +0.01534 | 0.0773 / 0.2227 |
+| JPEG85 | 0.73957 | 0.75448 | +0.01491 | 0.0973 / 0.2647 |
+| JPEG75 | 0.70896 | 0.72236 | +0.01340 | 0.0893 / 0.2200 |
+| JPEG50 | 0.67558 | 0.68927 | +0.01369 | 0.0580 / 0.1927 |
+
+五种状态均为 5/5 seeds 正向，原图与 codec 内校准的 AUROC 差异不超过 0.0004。
+JPEG50 仍显著退化，不能宣称 codec 不变性。只有未压缩和 codec 内校准满足可交换
+尾部界假设；原图校准到压缩测试是分布偏移，不宣称理论覆盖。90 个分数复算误差为 0。
+详见 `reports/QS_ACDD_THEORY_AND_VALIDATION.md` §12。

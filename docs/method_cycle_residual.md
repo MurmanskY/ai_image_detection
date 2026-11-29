@@ -156,7 +156,13 @@ Raw−Full=+0.03614，9/9 seeds 逐图 CI 为正。Raw 在五个家族更好，�
 LlamaGen 和 VAR 并未获益。500/500 外部 calibration/test 能使 FPR 接近名义值，
 却不能修复排序信号不足。
 
-因此，Q-only 不能宣称未知家族通用性，完整 LQc 也仍需新的独立外部验证。当前最
-可信的研究定位是条件残差的参考覆盖依赖、校准和失效机制，而不是已经成熟的通用
-检测算法。完整数字和逐家族配对区间见
-`reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。
+因此，Q-only 不能宣称未知家族通用性。后续原始真实条件 LQ/LQc 的独立 ARF
+validation 已进一步确认：严格排除 LlamaGen 时 Raw R=0.74848、Residual-LQ=
+0.71379、Residual-LQc=0.71204，预注册 GO=false；完整 bank 也未超过 Raw R。
+3000 张 calibration 能控制 FPR，但不能修复条件关系失配。目标模型原始 encoder 的
+Data Provenance Combined 达 0.99935，严格留出 UnivFD 为 0.83275，均说明当前
+residual 缺少综合优势。
+
+当前最可信的研究定位是条件偏移、参考失配和 tokenizer 覆盖的失效机制，而不是
+成熟的通用检测算法。完整数字、覆盖实验和理论假设见
+`reports/RAW_CYCLE_RESIDUAL_MECHANISM_VALIDATION.md`。

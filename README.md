@@ -176,5 +176,38 @@ python scripts/archive_run.py --run_id <run_id> --config <cfg> \
 - 外部统一伪条件 Lp/LpQ/LpQc 的 5-seed 适配实验也未通过未知家族 GO；Lp 只能
   局部补偿 Q，metadata 外部无益。当前不启动事后融合调权，协议限制与融合条件见
   `reports/RAW_CYCLE_RESIDUAL_EXTERNAL_CONDITIONS_AND_FUSION.md`。
+- 原始真实条件 LQ/LQc 的独立 ARF validation 仍未通过：严格排除 LlamaGen 时
+  Raw R/Residual-LQ 为 0.74848/0.71379；严格留出 UnivFD 为 0.83275，目标模型
+  Data Provenance Combined 为 0.99935。覆盖分析表明 RAR 增益高度依赖 `rar_l`，
+  不能按 bank size 推断泛化。完整协议、baseline 与理论见
+  `reports/RAW_CYCLE_RESIDUAL_MECHANISM_VALIDATION.md`。
+- **ACDD（语义锚定覆盖丢弃）**是当前新的候选方法：冻结 UnivFD，仅在源验证集有
+  收益时学习 R/Q/Residual 修正项，并以 p=0.5 随机缺失参考模型抑制覆盖过拟合。
+  严格 LlamaGen 留出下 ACDD=0.85807，语义主干=0.83094、普通融合=0.82037，
+  配对增益 +0.02713，5/5 seeds CI 为正，GO=true。方法和审计见
+  `reports/ACDD_METHOD_AND_VALIDATION.md`；仍需独立三家族复证。
+- 三家族复测中，原 ACDD 宏平均 0.87471，低于语义 0.90147。最终
+  **Calibrated-Gate ACDD** 通过真实 selection 漂移门槛在 RAR 上回退语义主干，
+  宏平均提高到 **0.90759**，LlamaGen/RAR/VAR 分别为 0.82332/0.97065/0.92881。
+  但仅 2/5 seeds 配对 CI 为正，严格 GO=false，暂不能宣称稳定 universal 增益。
+- **QS-ACDD（分位数收缩）**进一步把门槛改为 `κ=min(1, 0.5σ_S/q_{0.95})`，输出 `S+κΔ`，
+  提供 DKW 有限样本修正尾部界。主协议/三家族 AUROC 为 **0.85011/0.91134**，
+  相对语义提高 +0.01917/+0.00986，均 5/5 seeds CI 为正、GO=true；实测尾部全部满足
+  理论界。定理、证明与实验见 `reports/QS_ACDD_THEORY_AND_VALIDATION.md`。
+- 统一未知协议下，严格适配 D³QE 的 Macro AUROC 为 0.63625、跨模型 Data
+  Provenance Combined 为 0.57457，均远低于 QS-ACDD 的 0.91070；目标参考可用的
+  Data Provenance 仅在 LlamaGen 上接近 1.0，RAR/VAR 明显较弱。EncLoss、分布统计和
+  注意力改进均未通过增益标准，详见 `reports/UNKNOWN_FAMILY_BASELINES_AND_QS.md`。
+- QS 在 ARF 七家族严格留出中相对语义提高 +0.02814（5/5 CI 为正），但普通融合
+  0.81938 高于 QS 的 0.79161，不能宣称 QS 总是最优。扩大为 5000/5000 真实
+  calibration/test 后，QS/语义 AUROC 为 **0.84974/0.83017**，TPR@1%FPR 为
+  **0.2238/0.1862**，增益保持稳定。
+- D³QE 大预算 LlamaGen 严格未知实验（2000 fake/非目标生成器、12 epochs、3 seeds）
+  AUROC 为 0.66776，较低预算有所改善，但低 FPR 工作点仍不可用；预算与 QS 不同，
+  不作等价比较。计算成本、敏感性和新增审计见 `reports/QS_ACDD_THEORY_AND_VALIDATION.md`。
+- 同图 codec 对照中，QS 在未压缩/JPEG95/85/75/50 上均为 5/5 seeds 正向，AUROC 分别为
+  0.74538/0.72132/0.75448/0.72236/0.68927，均高于对应语义主干；JPEG50 仍明显退化。
+  原图校准到压缩测试不满足可交换假设，不宣称有限样本界覆盖该偏移。90 个结果及
+  real/fake 路径身份均审计通过。
 - 方法定义见 `docs/method_cycle_residual.md`；P0–P3 实验设计、完整负面结果、
   审计入口和 ICML 风险见 `reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。
