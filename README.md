@@ -173,5 +173,8 @@ python scripts/archive_run.py --run_id <run_id> --config <cfg> \
 - 独立 P3 的 Q-only 验证未通过未知家族泛化：排除目标家族时 Raw R/Residual-Q
   macro AUROC 为 0.61677/0.59344，3/3 seeds 配对 CI 为负；完整 bank 的正增益
   主要由 RAR 目标参考模型驱动。当前优先研究参考覆盖与失效机制，不宣称通用检测。
+- 外部统一伪条件 Lp/LpQ/LpQc 的 5-seed 适配实验也未通过未知家族 GO；Lp 只能
+  局部补偿 Q，metadata 外部无益。当前不启动事后融合调权，协议限制与融合条件见
+  `reports/RAW_CYCLE_RESIDUAL_EXTERNAL_CONDITIONS_AND_FUSION.md`。
 - 方法定义见 `docs/method_cycle_residual.md`；P0–P3 实验设计、完整负面结果、
   审计入口和 ICML 风险见 `reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。

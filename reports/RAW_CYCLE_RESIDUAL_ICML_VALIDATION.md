@@ -248,3 +248,11 @@ ICML 检测算法。更可信的定位是：**条件残差何时有效、为何�
 - P2：`analysis/dart_cycle_full_paired_p2.py` + `_audit.py`
 - P3：`analysis/dart_cycle_external_p3.py` + `_audit.py` + `_significance.py`
 - 向量化 bootstrap：`analysis/paired_bootstrap.py`，已与原实现做同 RNG 等价测试
+
+## 后续外部伪条件验证更新
+
+统一伪条件 Lp/LpQ/LpQc 的 5-seed 适配实验仍未通过严格未知家族 GO：Raw R
+为 0.61902，LpQ/LpQc 为 0.60325/0.60213，均 5/5 seeds 负向 CI。该实验不是
+oracle LQ/LQc 的直接替代，但进一步说明简单增加条件或事后融合缺少依据。
+完整协议限制、结果和融合可行性见
+`reports/RAW_CYCLE_RESIDUAL_EXTERNAL_CONDITIONS_AND_FUSION.md`。

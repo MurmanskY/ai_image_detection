@@ -1838,3 +1838,28 @@ CI 为正。Raw 在 Janus/LlamaGen/Open-MAGVIT2/RAR/VAR 上更好，但 Infinity
 可信的论文定位是条件残差的系统性评测与失效机制，而非成熟通用检测算法。36 个
 外部分数及全部校准划分审计通过；完整分析见
 `reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。
+
+
+## 41. 外部统一伪条件 Lp/LpQ/LpQc 与融合停止决策
+
+实现：`analysis/dart_cycle_external_conditions.py`。由于 P3 external real 缺少
+可验证的真实类别标签，本轮不是 oracle L/LQ/LQc 的直接复证，而是用同一冻结
+ResNet-50 为原 reference 和全部 external real/fake 统一生成伪条件。fake 文件名
+标签不参与赋值。5 seeds、500/500 calibration/test、固定 Max 和相同家族排除。
+
+| 严格排除目标家族 | Macro AUROC | TPR@1%/5%FPR |
+|---|---:|---:|
+| Raw R | **0.61902** | **0.0333 / 0.1289** |
+| Residual-Lp | 0.61851 | 0.0291 / 0.1171 |
+| Residual-Q | 0.59677 | 0.0284 / 0.1107 |
+| Residual-LpQ | 0.60325 | 0.0291 / 0.1191 |
+| Residual-LpQc | 0.60213 | 0.0291 / 0.1184 |
+
+LpQ/LpQc−Raw R 为 −0.01577/−0.01689，均 5/5 seeds 负向 CI，预注册 GO=false。
+LpQ−Q=+0.00651，5/5 为正，说明 L 只能局部补偿；LpQc−LpQ=−0.00112，5/5
+为负，metadata 外部无益。完整 bank 的 0.852–0.855 仍主要由 RAR 覆盖驱动。
+
+因此不启动 PRADA/D³QE/Data Provenance/UnivFD 的事后融合调权：相关 L/Q/R 融合
+缺少独立增量依据，UnivFD 融合也无法直接归因残差贡献。150 个分数和全部校准划分
+审计通过，Raw/Q 对原 P3 复制误差为 0。完整融合可行性与后续条件见
+`reports/RAW_CYCLE_RESIDUAL_EXTERNAL_CONDITIONS_AND_FUSION.md`。
