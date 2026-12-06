@@ -100,6 +100,8 @@ python scripts/archive_run.py --run_id <run_id> --config <cfg> \
 | D³QE (离散分布差异+量化误差) | ICCV 2025 | 官方代码已跑 + lite 版 | 官方 avg acc 0.754 / AP 0.827, 含鲁棒性 |
 | PRADA (条件/无条件概率比) | CVPR Findings 2026 | 官方代码已跑 | T2I tiny AUROC 0.99+; C2I tiny 0.64–0.82 |
 | Data Provenance (Codebook 指纹) | ICLR 2026 | 官方代码已跑 | LlamaGen/VAR 各 1000 样本 |
+| DoU (多层 CLIP + CIB/AFCL) | CVPR 2026 | 官方代码与发布权重, transfer | 无损 PNG 主/七家族 AUROC 0.99954/0.99993 |
+| IAPL (图像自适应 prompt + TTA) | CVPR 2026 | 官方代码与 SD1.4 权重, transfer | 无损 PNG 主/七家族 AUROC 0.99946/0.99890 |
 
 各方法的结果均为 ARForensics test（7 生成器 × 6000 real + 6000 fake），
 详细数字、per-generator 指标与协议偏差见 `reports/RESULTS.md` 与
@@ -217,3 +219,46 @@ python scripts/archive_run.py --run_id <run_id> --config <cfg> \
   的 V2 内校准 AUROC 为 0.82434/0.82419，均 5/5 CI 优于语义，支持轻量 bank 基本无损。
 - 方法定义见 `docs/method_cycle_residual.md`；P0–P3 实验设计、完整负面结果、
   审计入口和 ICML 风险见 `reports/RAW_CYCLE_RESIDUAL_ICML_VALIDATION.md`。
+- 新高创新信号探索中，CDLA 和 CCRS 已因无稳定增益停止；CIGS 条件似然曲率虽在
+  P0/P1 局部协议优于 PRADA，但七家族 P2 宏平均 AUROC 仅 **0.58055**，低于 PRADA
+  0.61461 和 QS 0.79448，预设 GO=false。已按预注册停止，不作为主方法或 ICML 性能
+  宣称。完整负面结果与独立审计见 `reports/CIGS_P2_VALIDATION.md`。
+- SPIT 将完整 AR 条件分布转为随机化概率积分变量，并给出匹配模型指数尾界和失配
+  总变差覆盖界；但严格 LlamaGen P0 的 bank AUROC 仅 **0.41626**，低于 PRADA 的
+  0.45068，GO=false。分布校准性质没有转化为未知家族可分性，已停止，不做测试后符号
+  翻转或统计量筛选。见 `reports/SPIT_METHOD.md` 和 `reports/SPIT_P0.md`。
+- **SAFE（split-conformal forensic e-values）**将 DoU 与 QS 转为上尾 e-value 后固定等权
+  合并，在 real 可交换条件下对任意专家依赖保持 \(E[e]\le1\)。五 codec 宏平均 AUROC 为
+  **0.86878**，高于 DoU 0.86061；JPEG50 为 **0.73807**，相对单专家最好最差值提高
+  0.04879，P0 GO=true。七家族为 **0.99955**，相对 DoU 仅 −0.00037，P1 GO=true。
+  ImageNetV2 内校准为 0.99774，但非劣区间仅 3/5 seeds，P2 GO=false。当前是稳健候选，
+  不宣称 universal SOTA；理论、完整结果与公平性边界见 `reports/SAFE_EVIDENCE_VALIDATION.md`。
+  严格同图下 SAFE 的五 codec 宏平均比 IAPL 高 +0.16698（3/3 CI 正向），七家族仅低
+  0.00103 但非劣区间 2/3 seeds；低 FPR 略低于 DoU，详见 `reports/SAFE_IAPL_AND_LOW_FPR.md`。
+  SAFE-RW 进一步只用非目标 DARG 源数据学习最差源 log-wealth 权重，但 5/5 seeds 均退化为
+  DoU，codec 宏平均降至 0.86034、JPEG50 降至 0.68278，GO=false；保留等权 SAFE，不在目标
+  测试集重新调权。见 `reports/SAFE_RW_VALIDATION.md`。
+  大 calibration Markov 判决中，名义 α=0.05/0.10/0.20 的平均 FPR 为
+  0.00008/0.00120/0.00616、TPR 为 0.0518/0.9476/0.9976；误报控制成立但固定指数在
+  5% 水平过于保守，见 `reports/SAFE_MARKOV_VALIDATION.md`。
+  **SAFE-α**进一步只由名义 α 和 calibration 大小最大化 p-value 拒绝域，主协议 α=0.05 的
+  FPR/TPR 为 **0.00248/0.97140**，AUROC 保持 0.99962，codec/七家族 AUROC 非劣；小 calibration
+  仍存在低 TPR 或阈值不可达。公式、证明和事后扩展边界见 `reports/SAFE_ALPHA_VALIDATION.md`。
+  在 2000 张未使用 V2 real 上，SAFE-α AUROC=0.99740 且相对 DoU 非劣，但 α=0.05 的
+  FPR/TPR=0.00160/0.60400，未达到预设 TPR≥0.90，外部 GO=false；不宣称统一 5% 工作点
+  SOTA。专家分解为 DoU-only 0.8464、QS-only 0.0816、SAFE-α 0.6040，说明来源偏移与
+  等权尾部稀释并存，不做测试后调权。见 `reports/SAFE_ALPHA_V2_LARGE.md`。
+- 新信号 DAC（decode–reencode token 不动点残差）在严格 LlamaGen P0 的 bank AUROC 仅
+  0.44519，显著低于连续重建 0.72656，GO=false；未知家族不动点假设不成立，已停止。
+  见 `reports/DAC_P0.md`。
+- 实际采样核 KSV 在 VAR 上约 0.63，但 RAR 无 top-k/top-p、所有图像支持违反均为 0，
+  bank AUROC=0.50000；完整 GKL=0.60474，低于条件似然 0.71338，GO=false，已停止。
+  见 `reports/KSV_P0.md`。
+- PAD 前缀条件 PIT lag-1 相关的 bank AUROC=0.47803，未知家族不呈现更少残差相关，
+  GO=false，已停止；见 `reports/PAD_P0.md`。
+- CTS 条件标准化 surprise 的 bank AUROC=0.36499，显著低于条件似然 0.71338，
+  GO=false，已停止；见 `reports/CTS_P0.md`。
+- TIDE 跨 tokenizer 动态监督在源验证 AP 达 0.81–0.85，但严格 LlamaGen AUROC 仅
+  **0.49531**，远低于 QS/DoU，GO=false，已停止。见 `reports/TIDE_P0.md`。
+- SPIN 空间双向交互 AUROC=0.77380，比直接拼接高 0.04676（3/3 CI 正向），但低于 QS/DoU/SAFE，
+  且语义消融增益和绝对 AUROC 未达门槛，GO=false。见 `reports/SPIN_P0.md`。

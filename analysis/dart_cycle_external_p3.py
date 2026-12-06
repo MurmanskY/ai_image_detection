@@ -111,14 +111,15 @@ def acquire_gpu():
         c2i.acquire_gpu()
         return
     gpu = int(os.environ["DART_P3_GPU"])
+    required = int(os.environ.get("DART_P3_MIN_FREE", "12000"))
     while True:
         output = subprocess.check_output([
             "nvidia-smi", f"--id={gpu}", "--query-gpu=memory.total,memory.used",
             "--format=csv,noheader,nounits"]).decode().strip()
         total, used = (int(value) for value in output.split(","))
         free = total - used
-        print(f"[gpu-wait] GPU{gpu} 空闲 {free}MiB (需要 12000MiB)", flush=True)
-        if free >= 12000:
+        print(f"[gpu-wait] GPU{gpu} 空闲 {free}MiB (需要 {required}MiB)", flush=True)
+        if free >= required:
             os.environ["DART_GPU"] = str(gpu)
             c2i.acquire_gpu()
             return

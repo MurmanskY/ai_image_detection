@@ -2102,3 +2102,259 @@ QS 增益 +0.02163/+0.02005，均 5/5 配对 CI 正向。ARF→V2 原校准不�
 V2 内校准满足本轮可交换设置。轻量 VAR-d20 的两种 AUROC 为 0.82059/0.82419，与完整
 bank 仅差 +0.00024/−0.00015，支持约 4.78 倍降本在该外部来源基本无损。完整与轻量共
 40 个分数、20 个配对区间审计通过。该结果仍是小样本单目标复证，不能外推所有来源。
+
+
+## 55. DoU 官方权重在 QS 相同协议上的复现
+
+实现：`baselines/dou.py`、`analysis/dou_official.py`、`analysis/dou_same_protocol.py`。
+使用官方 CVPR 2026 DoU SD1.4 发布权重，严格 checkpoint 加载，无本地 AR 训练。缓存仅复用
+确定性逐层 mu/logvar；直接前向/缓存评分最大误差为 0。5 seeds 保留官方 VAE 逐层采样。
+
+| 协议 | DoU AUROC | TPR@1%FPR | 外部阈值 FPR |
+|---|---:|---:|---:|
+| 主 LlamaGen 严格未知 | 0.99988 | 0.9998 | 4.44%–5.76% |
+| 三家族 Macro | 0.99954 | 0.99844 | 3.8%–6.4% |
+| 七家族 Macro | 0.99991 | 0.99714 | 2.67%–5.67% |
+
+DoU−QS 的配对 AUROC 在主/三/七家族分别为 +0.14969/+0.08816/+0.20840。但 DoU 使用
+SD1.4 官方训练权重，QS 使用非目标 AR fake，训练来源不同，不能解释为等预算监督优势。
+
+### 55.1 Codec 与真实来源
+
+| Codec（codec 内校准） | DoU AUROC | QS AUROC |
+|---|---:|---:|
+| 未压缩 | **1.00000** | 0.74538 |
+| JPEG95 | **0.93393** | 0.72132 |
+| JPEG85 | **0.89896** | 0.75448 |
+| JPEG75 | **0.78743** | 0.72236 |
+| JPEG50 | 0.68275 | **0.68927** |
+
+ARF 原始 real=JPEG、fake=PNG，近满分结果必须结合格式混杂理解，不能声称已证明通用 AR
+机制检测。JPEG50 下 QS 略高，codec 会改变方法排名。
+
+ImageNetV2 上 DoU 原校准/V2 内校准 AUROC 为 0.99917/0.99932，但原校准 FPR 高达
+43.67%–50.33%，V2 内校准降至 1.33%–7.33%。高 AUROC 不代表可直接部署的阈值可靠性。
+
+110 组指标、70 组 QS 配对比较、23 个数据集 17150 张图像和 115 个分数数组全部审计通过，
+AUROC 复算误差为 0。官方结果见 `baselines/reproduction/dou.md`。
+
+
+## 56. IAPL 官方 TTA 与 DoU/QS 随机子集对比
+
+IAPL 使用官方 SD1.4 权重、32 views、2-step TTA 和 OIS。正式结果采用固定随机种子的
+均匀子集，QS/DoU 在相同子集重算；早期顺序子集仅隔离为探索，不进入本表。
+
+| 协议 | DoU | IAPL | 说明 |
+|---|---:|---:|---|
+| 主协议 | 0.99988 | 0.99947 | IAPL−QS=+0.14494 |
+| 三家族 Macro | 0.99954 | 0.99796 | IAPL−QS≈+0.07724 |
+| 七家族 Macro | 0.99991 | 0.99888 | IAPL−QS≈+0.20503 |
+
+DoU–IAPL 同子集差异很小：主协议 −0.00030、三家族 −0.00189、七家族 −0.00102，
+均无稳定负向 CI 种子。ARF real=JPEG、fake=PNG，近满分必须结合格式混杂解释。
+
+| Codec | QS | DoU | IAPL | IAPL−DoU |
+|---|---:|---:|---:|---:|
+| 未压缩 | 0.74538 | **1.00000** | 0.99790 | −0.00210 |
+| JPEG95 | 0.72132 | **0.93393** | 0.71339 | −0.21174（3/3 负向 CI） |
+| JPEG85 | 0.75448 | **0.89896** | 0.59903 | −0.29367（3/3） |
+| JPEG75 | 0.72236 | **0.78743** | 0.59124 | −0.20584（3/3） |
+| JPEG50 | **0.68927** | 0.68275 | 0.58504 | −0.09598（2/3） |
+
+V2 原校准中，QS/DoU/IAPL FPR 分别为 5.67%–7.33%、43.67%–50.33%、18.00%–19.33%；
+尽管 DoU/IAPL AUROC 更高，阈值来源偏移更严重。IAPL TTA 成本约 0.2531 秒/图，
+DoU 多层特征缓存约 0.0109 秒/图（不含轻量评分与数据准备）。
+
+IAPL/QS 共 132 个指标、66 个配对比较通过；DoU–IAPL 另有 66 个同子集配对区间通过，
+误差均为 0。项目测试 152 passed。完整分析见 `reports/DOU_IAPL_REPRODUCTION.md`。
+
+
+## 57. 无损 PNG 格式控制与 AR 主流方法复测
+
+将 real/fake 都转为无损 PNG，逐像素和条件保持不变，使用相同随机子集、calibration/test 和
+3 seeds。宏平均结果：
+
+| 协议 | QS | DoU | IAPL | D³QE | Data Provenance | PRADA |
+|---|---:|---:|---:|---:|---:|---:|
+| 主 LlamaGen | 0.85488 | **0.99954** | 0.99946 | — | — | 0.49473 |
+| 三家族 | 0.92079 | **0.99976** | 0.99801 | 0.61901 | 0.56984 | 0.51904 |
+| 七家族 | 0.79448 | **0.99993** | 0.99890 | — | — | 0.61461 |
+
+QS/DoU/IAPL 的原格式→PNG 差值总体接近 0，DoU/IAPL 高分并非文件扩展名捷径。该控制不消除
+原始压缩历史与采集差异，也不构成等训练预算比较。PRADA 在 Infinity/Switti 上较强，但 RAR/
+Open-MAGVIT2 明显失效；QS 仍随家族变化。
+
+DoU/IAPL 66 组、QS/PRADA 66 组、D³QE 9 组、Data Provenance 45 组指标通过；120 个格式
+变化和 150 个相对 QS 配对区间全部复核，误差为 0。详见
+`reports/FORMAT_CONTROL_AR_BASELINES.md`。
+
+## 58. 新高创新信号探索：CIGS 七家族未通过，按预注册停止
+
+CDLA 正反向 token 似然在 VAR/RAR 上接近随机且方向不稳定，已停止（`reports/CAUSAL_DIRECTION_P0.md`）；
+CCRS 反事实类别响应谱没有稳定增益，亦未进入后续扩展。CIGS 则提取条件/无条件
+token 似然差沿 AR 前缀与尺度的二次曲率，P0/P1 曾在局部协议超过 PRADA，因此进入七家族 P2。
+
+| 阶段 | CIGS | PRADA | 配对增益与判定 |
+|---|---:|---:|---|
+| P1 主协议，三 seed 均值 | 0.63223 | 0.49119 | +0.14155，3/3 CI 正向，GO=true |
+| P1 三家族，三 seed 均值 | 0.62302 | 0.53370 | +0.08907，3/3 CI 正向，GO=true |
+| P2 七家族，三 seed 均值 | 0.58055 | 0.61461 | −0.03396，0/3 CI 正向，**GO=false** |
+
+P2 使用无损 PNG、每案例 100 real test + 50 fake test 和 3 seeds；同子集 QS 宏平均为
+**0.79448**，CIGS−QS 为 **−0.21446**，3/3 CI 负向。曲率仅在 Infinity 上较强
+（三 seed 均值 0.90940），在 VAR、Switti、Open-MAGVIT2、RAR 上接近或低于随机。
+P0/P1 的局部增益不构成跨家族机制证据，不能称为通用 AR 新信号。
+
+P2 初跑的 calibration real 混入和 PRADA 汇总键错误均已修复并重算，未采用异常中间结果。
+独立审计复核 21 个案例、135 个原始/派生分数数组和 6 个配对区间，误差均为 0。
+**决定：停止 CIGS，不与 QS 或其他方法做事后融合调权。** 分阶段定义、结果和停止理由见
+`reports/CIGS_P0.md`、`reports/CIGS_P1_VALIDATION.md`、`reports/CIGS_P2_VALIDATION.md`。
+
+## 59. SPIT 完整条件分布 PIT：P0 未通过并停止
+
+SPIT 使用完整条件类别分布构造随机化概率积分变换，以负 bank-minimum 标准化 KS 作为
+generated-likeness；匹配模型的 DKW 尾界和失配总变差覆盖界见 `reports/SPIT_METHOD.md`。
+严格排除 LlamaGen、64 real + 64 fake 的同图结果：
+
+| 参考 | SPIT AUROC | PRADA AUROC |
+|---|---:|---:|
+| VAR-d20 | 0.40991 | 0.44019 |
+| VAR-d30 | 0.42725 | 0.43579 |
+| RAR-L | 0.43311 | 0.56812 |
+| **bank** | **0.41626** | **0.45068** |
+
+SPIT−PRADA=−0.03660，95% CI [−0.17585,+0.10669]，预设 GO=false。理论上均匀性成立
+不蕴含 real/fake 可分性；失配参考下真实图像反而可能更接近均匀。翻转符号属于测试后选择，
+且翻转 bank AUROC 也仅约 0.584，仍不达预设门槛，因此不据此扩展。6 个特征数组、4 个
+分数归档和配对区间独立复核通过，最大 KS 误差 1.20e-6。**SPIT 停止，不进入 P1 或融合。**
+
+## 60. SAFE split-conformal e-value 合并：codec GO=true，七家族 GO=true，V2 区间未过
+
+SAFE 将 DoU/QS 分数分别转为 \(p=(1+\#\{cal\ge s\})/(n+1)\)、\(e=0.5p^{-0.5}\)，
+再在测试前固定等权合并。real 可交换时每个专家及任意可预测凸合并均满足 e-value 期望界，
+无需专家独立；原校准到 codec/新来源的分布偏移不宣称该覆盖。
+
+| 协议 | SAFE | DoU | QS | 判定 |
+|---|---:|---:|---:|---|
+| 五 codec 宏平均 | **0.86878** | 0.86061 | 0.72656 | P0 GO=true |
+| 五 codec 最差值（JPEG50） | **0.73807** | 0.68275 | 0.68927 | 比最好单专家最差值 +0.04879 |
+| 七未知家族宏平均 | 0.99955 | **0.99991** | 0.79161 | P1 GO=true，SAFE−DoU=−0.00037 |
+| V2 内校准 | 0.99774 | **0.99932** | 0.82434 | P2 GO=false，非劣 CI 仅 3/5 |
+
+P0 的 SAFE−DoU/QS 为 +0.00816/+0.14221，5/5 seeds 满足非劣、2/5 CI 完全正向；
+七家族 7/7 目标非劣、5/5 seeds 区间非劣。V2 点估计仅低于 DoU 0.00158，但未达到
+4/5 seeds 区间标准，不能称为外部复证通过。P0/P1/V2 共 70 个分数归档和 40 个配对区间
+独立复核，误差均为 0。SAFE 不增加标签，但 DoU/QS 底层训练来源不同，不作等预算宣称。
+完整定义、证明和局限性见 `reports/SAFE_EVIDENCE_VALIDATION.md`。
+
+## 61. SAFE 与 IAPL 同图比较及低 FPR 补充
+
+IAPL 官方随机子集、3 seeds，所有方法使用相同 calibration/test 位置：
+
+| 协议 | SAFE | DoU | IAPL | QS |
+|---|---:|---:|---:|---:|
+| 主协议 | 0.99964 | **0.99976** | 0.99947 | 0.85443 |
+| 三家族 | 0.99769 | **0.99986** | 0.99796 | 0.92074 |
+| 七家族 | 0.99785 | **0.99989** | 0.99888 | 0.79394 |
+| 五 codec | **0.86430** | 0.85878 | 0.69732 | 0.72310 |
+
+SAFE−IAPL 在 codec 为 +0.16698，3/3 CI 正向；七家族为 −0.00103，但非劣 CI 仅 2/3 seeds，
+严格总 GO=false。SAFE 的 codec TPR@1%/5%FPR 为 0.36307/0.52507，DoU 为 0.37760/0.54373；
+七家族 SAFE/DoU TPR@1%FPR 为 0.99486/0.99714。相对 QS 的低 FPR 增益均 5/5 CI 正向，
+但不能宣称所有工作点优于 DoU。新增 66 个同图归档、45 个区间和 60 个低 FPR 案例、60 个区间
+独立复核误差为 0。详见 `reports/SAFE_IAPL_AND_LOW_FPR.md`。
+
+## 62. SAFE-RW 独立源 log-wealth 权重：GO=false，保留等权
+
+仅用三个非目标 DARG 生成器学习最差源平均 log e-value 权重，101 网格、5 seeds；
+5/5 seeds 均选择 `dou_weight=1.0`。冻结后五 codec SAFE-RW/等权 SAFE 为
+0.86034/0.86878，JPEG50 为 0.68278/0.73807；七家族为 0.99950/0.99955，V2 内校准
+RW−DoU=−0.00139 且非劣 CI 仅 3/5。预设 GO=false。源 log-wealth 最优不能推出目标 codec
+稳健最优，停止权重扩展并保留等权 SAFE。5 个源归档、70 个冻结分数归档和 40 个配对区间
+独立复核误差为 0。见 `reports/SAFE_RW_METHOD.md`、`reports/SAFE_RW_VALIDATION.md`。
+
+## 63. SAFE 大 calibration Markov 判决
+
+主协议 3000 real calibration、2500 real test、1000 fake、5 seeds，判决 \(e\ge1/\alpha\)：
+名义 α=0.05/0.10/0.20 时平均 FPR 为 0.00008/0.00120/0.00616，平均 TPR 为
+0.05180/0.94760/0.99760，均 5/5 seeds 不超过各自名义 FPR。AUROC=0.99962。
+结果支持 e-value 误报控制，但 α=0.05 的固定 b=0.5 变换过于保守；后续指数只能由名义 α
+和 calibration 大小确定，不能用 fake 测试标签选择。5 个归档和 15 个阈值复核误差为 0。
+见 `reports/SAFE_MARKOV_VALIDATION.md`。
+
+## 64. SAFE-α 风险自适应指数：主协议 5% FPR 下 TPR=97.14%
+
+SAFE-α 最大化 \(c_\alpha(b)=[\alpha(1-b)]^{1/b}\)，最优指数仅由名义 α 和 calibration
+大小决定；驻点满足 \(1/t+\log t=1-\log\alpha\)，并显式处理有限 calibration 的阈值不可达性。
+主协议 3000 calibration、5 seeds：
+
+| α | 固定 b=0.5 FPR/TPR | SAFE-α b | SAFE-α FPR/TPR |
+|---|---|---:|---|
+| 0.05 | 0.00008/0.05180 | 0.82590 | **0.00248/0.97140** |
+| 0.10 | 0.00120/0.94760 | 0.79549 | **0.00592/0.99740** |
+| 0.20 | 0.00616/0.99760 | 0.74964 | **0.01640/1.00000** |
+
+AUROC 仍为 0.99962；codec/七家族 AUROC 为 0.86643/0.99955，均相对固定 SAFE 非劣，GO=true。
+但 codec α=0.05 TPR 仅 0.0284，七家族 n=200 阈值不可达、TPR=0，不能外推大 calibration 收益。
+75 个分数归档和 75 个阈值复核误差为 0，项目 165 tests passed。该扩展在固定指数保守结果之后
+推导，现有性能属于理论驱动的事后扩展验证，仍需新数据确认。见 `reports/SAFE_ALPHA_VALIDATION.md`。
+
+## 65. SAFE-α 未使用 V2 大样本外部确认：AUROC 非劣，5% TPR 未过
+
+排除旧 subset300 后取 2000 张未使用 ImageNetV2 real，每 seed 1000 calibration/1000 test，
+1000 张严格未知 LlamaGen fake，VAR-d20 轻量 bank，5 seeds，公式冻结。
+SAFE-α/固定 SAFE/DoU/QS AUROC 为 0.99740/0.99748/0.99845/0.81258，SAFE-α 相对固定 SAFE
+和 DoU 均满足 0.005 非劣。α=0.05/0.10/0.20 的 SAFE-α FPR 为 0.00160/0.00600/0.01560，
+TPR 为 0.60400/0.87400/0.97620；α=0.05 TPR<0.90，预设 GO=false。主协议 0.97140 的
+5% TPR 未完整外推，不能宣称统一低 FPR SOTA。旧子集重叠为 0，5 个归档和 30 个阈值复核
+误差为 0。专家分解显示 DoU-only/QS-only 的 α=0.05 TPR 为 0.84640/0.08160：等权合并
+稀释 DoU 极端尾部，但 DoU-only 本身也未达 0.90，故来源偏移与融合稀释同时存在，不在 V2 上
+事后调权。新增 45 个诊断结果复核误差为 0。见 `reports/SAFE_ALPHA_V2_LARGE.md`。
+
+## 66. DAC 离散吸引子证书：P0 失败并停止
+
+DAC 以 decode–reencode 的 token Hamming 翻转率检验 VQ 不动点。严格排除 LlamaGen、
+64 real + 64 fake：bank DAC/连续重建/量化/PRADA AUROC 为 0.44519/0.72656/0.70361/0.45068。
+DAC−PRADA=−0.00307，DAC−重建=−0.28138（95% CI [−0.44265,−0.13064]），GO=false。
+未知生成器并不更接近其他 tokenizer 的不动点，离散翻转还丢失连续残差信息；不翻转、不扩展。
+6 个特征数组和 2 个区间独立复核通过。见 `reports/DAC_METHOD.md`、`reports/DAC_P0.md`。
+
+## 67. KSV 实际采样核支持证书：P0 失败并停止
+
+KSV 使用 VAR 的逐尺度 CFG/top-k900/top-p0.96 和 RAR 的时间 CFG/温度，统计零支持 token。
+严格 LlamaGen P0 中 VAR-d20/d30 KSV 为 0.63110/0.63171，但 RAR 无硬截断、real/fake 支持违反
+均为 0，bank 退化为 0.50000。GKL bank=0.60474，也低于条件对数似然 0.71338。
+KSV−条件似然=−0.21224，GO=false。硬支持不是跨采样器统一机制，不调整 bank 或截断参数。
+6 个特征数组和 2 个区间复核通过。见 `reports/KSV_METHOD.md`、`reports/KSV_P0.md`。
+
+## 68. PAD 前缀条件 PIT 序列相关：P0 失败并停止
+
+PAD 在同一 SPIT P0 缓存上计算负 lag-1 Pearson 绝对相关。VAR-d20/d30/RAR/bank AUROC
+为 0.47778/0.47803/0.47119/0.47803，均未形成有效信号；条件似然为 0.71338。
+PAD−PRADA=+0.02578、PAD−SPIT=+0.06390，但 CI 均跨 0且未达预设增益，GO=false。
+前缀后独立命题在失配参考下不转化为 real/fake 可分性，不扫描更高滞后或融合。
+6 个特征数组和 2 个区间复核误差为 0。见 `reports/PAD_METHOD.md`、`reports/PAD_P0.md`。
+
+## 69. CTS 条件标准化 surprise：P0 失败并停止
+
+CTS 使用完整条件分布的均值和方差标准化观察 token log-probability。严格 LlamaGen P0 中
+VAR-d20/d30/RAR/bank AUROC 为 0.37231/0.31641/0.51855/0.36499，条件似然为 0.71338。
+CTS−条件似然=−0.34921（95% CI [−0.46897,−0.22363]），GO=false。匹配模型的零均值/单位
+方差不在失配参考下形成判别方向，不取反或更换尾部统计量。6 个特征数组和 2 个区间复核通过。
+见 `reports/CTS_METHOD.md`、`reports/CTS_P0.md`。
+
+## 70. TIDE 跨 tokenizer 动态监督：P0 失败并停止
+
+TIDE 用 8 个等进度区间、共享 Transformer、tokenizer dropout 和三源家族 GroupDRO 学习动态表示。
+严格 LlamaGen 3 seeds 的 TIDE/静态 MLP AUROC 均值为 0.49531/0.46921；虽然动态增益 +0.02610
+且 2/3 CI 正向，但远低于 QS 0.85337 和 DoU 0.99985，也低于条件似然 0.71237，GO=false。
+源 validation AP=0.81–0.85 未转化为未知家族泛化。停止扩容和七家族扩展。6 个分数归档、
+6 个区间与 split 隔离复核通过。见 `reports/TIDE_METHOD.md`、`reports/TIDE_P0.md`。
+
+## 71. SPIN 空间语义—AR 双向交互：有交互增益，P0 未过
+
+严格 LlamaGen 3 seeds：SPIN/拼接/语义-only/AR-only AUROC 为 0.77380/0.72704/0.75683/0.47158。
+SPIN−拼接=+0.04676，3/3 CI 正向；SPIN−语义=+0.01697，略低于 +0.02 门槛，且 SPIN<0.80，
+GO=false。QS/DoU/SAFE 为 0.85337/0.99985/0.99951。空间交互有效，但收益主要依赖语义分支，
+不能作为 ICML SOTA。停止七家族和扩容。27 个分数归档、9 个区间、特征形状和 split 隔离复核通过。
+见 `reports/SPIN_METHOD.md`、`reports/SPIN_P0.md`。

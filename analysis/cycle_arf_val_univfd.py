@@ -80,13 +80,13 @@ def extract_features():
     np.savez(FEATURES, **output)
 
 
-def train_linear(features, labels, validation, seed):
+def train_linear(features, labels, validation, seed, device=None):
     rng = np.random.RandomState(seed)
     x = torch.tensor(features, dtype=torch.float32)
     y = torch.tensor(labels, dtype=torch.float32)
     val_x = torch.tensor(validation[0], dtype=torch.float32)
     val_y = np.asarray(validation[1])
-    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    device = device or torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     x, y, val_x = x.to(device), y.to(device), val_x.to(device)
     head = torch.nn.Linear(x.shape[1], 1).to(device)
     optimizer = torch.optim.AdamW(head.parameters(), lr=1e-3, weight_decay=0.0)

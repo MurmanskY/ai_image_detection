@@ -46,7 +46,7 @@ class FlatImageFolder(Dataset):
 class ImagePromptDataset(Dataset):
     def __init__(self, ds: FlatImageFolder, prompt_file: str | Path) -> None:
         self.ds = ds
-        self.prompt_df = pd.read_csv(prompt_file)
+        self.prompt_df = pd.read_csv(prompt_file, dtype={"image": str})
 
     def __len__(self) -> int:
         return len(self.ds)

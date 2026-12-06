@@ -227,3 +227,43 @@ lgrad:
   input_resolution: 224
   preprocessing: "预训练 CNN 梯度幅值 + 分类头, 见 reproduction/lgrad.md"
   note: "architecture_specific (GAN): 在 AR 上属于迁移测试"
+
+dou:
+  paper_title: "Diversity over Uniformity: Rethinking Representation in Generated Image Detection"
+  paper: "He et al., CVPR 2026"
+  paper_url: "https://openaccess.thecvf.com/content/CVPR2026/papers/He_Diversity_over_Uniformity_Rethinking_Representation_in_Generated_Image_Detection_CVPR_2026_paper.pdf"
+  official_code_url: "https://github.com/Yanmou-Hui/DoU"
+  implementation_status: official_pretrained
+  code_origin: official
+  architecture_fidelity: exact
+  protocol_fidelity: transfer
+  verification_status: runs
+  upstream_repo: "https://github.com/Yanmou-Hui/DoU"
+  upstream_commit: "54cd659eb5ab70f8f6cf4dad27d6afd414c1379a"
+  access_type: black_box
+  score_type: probability
+  higher_is_fake: true
+  requires_training: false
+  input_resolution: 224
+  preprocessing: "官方多层 CLIP + CIB/AFCL + prompts; 小图平铺 + CenterCrop, 见 reproduction/dou.md"
+  note: "官方仅公开评估代码; 使用 SD1.4 训练发布权重, 非本地重新训练; eval 保留随机 VAE 采样并记录 seed"
+
+iapl:
+  paper_title: "Towards Generalizable AI-Generated Image Detection via Image-Adaptive Prompt Learning"
+  paper: "Li et al., CVPR 2026"
+  paper_url: "https://arxiv.org/abs/2508.01603"
+  official_code_url: "https://github.com/liyih/IAPL"
+  implementation_status: official_pretrained
+  code_origin: official
+  architecture_fidelity: exact
+  protocol_fidelity: transfer
+  verification_status: runs
+  upstream_repo: "https://github.com/liyih/IAPL"
+  upstream_commit: "a173e77"
+  access_type: black_box
+  score_type: probability
+  higher_is_fake: true
+  requires_training: false
+  input_resolution: 224
+  preprocessing: "官方 CLIP + DCT 条件 + adapters/prompts; 32 views, 2-step TTA, OIS, 见 reproduction/iapl.md"
+  note: "SD1.4 发布权重; 每图独立重置 prompt/optimizer; TTA 推理成本需单独报告"
