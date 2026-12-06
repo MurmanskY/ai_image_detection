@@ -262,3 +262,6 @@ python scripts/archive_run.py --run_id <run_id> --config <cfg> \
   **0.49531**，远低于 QS/DoU，GO=false，已停止。见 `reports/TIDE_P0.md`。
 - SPIN 空间双向交互 AUROC=0.77380，比直接拼接高 0.04676（3/3 CI 正向），但低于 QS/DoU/SAFE，
   且语义消融增益和绝对 AUROC 未达门槛，GO=false。见 `reports/SPIN_P0.md`。
+- SQA-ACDD 尝试以独立源 Brier 风险证书决定是否启用 QS，但 P0 与风险对齐 P1 均 5/5
+  回退，证书半径 0.08113 远大于源收益，GO=false；保留原 QS，不扩展。见
+  `reports/SQA_ACDD_P0_P1.md`。

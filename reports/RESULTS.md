@@ -2358,3 +2358,12 @@ SPIN−拼接=+0.04676，3/3 CI 正向；SPIN−语义=+0.01697，略低于 +0.0
 GO=false。QS/DoU/SAFE 为 0.85337/0.99985/0.99951。空间交互有效，但收益主要依赖语义分支，
 不能作为 ICML SOTA。停止七家族和扩容。27 个分数归档、9 个区间、特征形状和 split 隔离复核通过。
 见 `reports/SPIN_METHOD.md`、`reports/SPIN_P0.md`。
+
+## 72. SQA-ACDD 选择性适配：P0/P1 均全面回退
+
+SQA 在 QS 前增加独立源 Brier 风险证书，失败则回退语义主干。1000 real+100/source fake 的
+Hoeffding 半径 0.08113，远大于约 0.006–0.010 的源风险改善，5/5 seeds 回退。
+P0 QS/SQA=0.85012/0.83094；P1 将 adapter 训练和选择改为 Brier 后 QS=0.85124，但仍
+5/5 回退，GO=false。问题不只是训练目标错位，保守源证书无法证明小幅适配收益；不放宽置信界、
+不扩展外部实验。两阶段分数、20 个区间、30 个源证书和 split 隔离复核误差为 0。
+见 `reports/SQA_ACDD_PROTOCOL.md`、`reports/SQA_ACDD_P0_P1.md`。
